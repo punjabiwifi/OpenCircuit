@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Auto-refresh agent for the free-team-signed OpenCircuit app.
+  Install:  cp this to ~/Library/LaunchAgents/  then
+            launchctl bootout gui/$(id -u)/com.punjabiwifi.ocrefresh 2>/dev/null
+            launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.punjabiwifi.ocrefresh.plist
+  Remove:   launchctl bootout gui/$(id -u)/com.punjabiwifi.ocrefresh
+            rm ~/Library/LaunchAgents/com.punjabiwifi.ocrefresh.plist
+  It fires redeploy-auto.sh a few times a day; that no-ops until a re-sign is due.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.punjabiwifi.ocrefresh</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/lovepreet.singh/dev/OpenRingConn/scripts/redeploy-auto.sh</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>14</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>22</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
+    <key>StandardOutPath</key>
+    <string>/Users/lovepreet.singh/.config/oc-refresh/launchd.out</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/lovepreet.singh/.config/oc-refresh/launchd.err</string>
+    <key>ProcessType</key>
+    <string>Background</string>
+</dict>
+</plist>

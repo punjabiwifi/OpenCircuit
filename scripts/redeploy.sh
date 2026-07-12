@@ -95,6 +95,10 @@ fi
 echo "==> Installing to the iPhone..."
 xcrun devicectl device install app --device "$UDID" "$APP" >/dev/null
 
+# Stamp the successful re-sign so the auto-refresh agent knows the 7-day clock reset.
+mkdir -p "$HOME/.config/oc-refresh"
+date +%s > "$HOME/.config/oc-refresh/last-success"
+
 echo ""
 echo "✅ OpenCircuit re-signed for another ~7 days — your data was preserved."
 echo "   Open the app once so it re-syncs the ring. If HRV/sleep go stale >3 days,"
