@@ -53,6 +53,14 @@ targets:
         # Export compliance: only crypto is SM3 hashing for ring auth (exempt) → declare no
         # non-exempt encryption, so TestFlight uploads skip the manual compliance prompt.
         ITSAppUsesNonExemptEncryption: false
+        # App Transport Security: the life-coach-dashboard backend is plain HTTP on a
+        # Tailscale IP (http://100.103.177.47:8000). iOS ATS blocks non-HTTPS by default,
+        # and scoped ATS exceptions (NSExceptionDomains) don't accept raw IP literals — so a
+        # personal sideload that only POSTs to the user's own backend allows insecure loads.
+        # If you move the backend to a MagicDNS hostname over HTTPS, replace this with a
+        # scoped NSExceptionDomains entry instead.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
         # Diagnostics export (Device Info ▸ Diagnostics): expose the app's Documents dir over
         # iTunes/Finder file sharing + the Files app, so tester logs can be pulled off-device.
         # MUST live here — XcodeGen regenerates Info.plist and would otherwise strip these.
