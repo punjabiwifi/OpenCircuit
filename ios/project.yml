@@ -1,6 +1,9 @@
 name: OpenCircuit
 options:
-  bundleIdPrefix: com.standardsoftwaresolutions
+  # Phase-0 fork build: bundle prefix changed off the maintainer's paid team so a FREE
+  # personal team can register its own (wildcard) App IDs. Restore upstream prefix only if
+  # you move to the paid Standard Software Solutions team.
+  bundleIdPrefix: com.punjabiwifi
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -32,9 +35,10 @@ targets:
     dependencies:
       - package: OpenCircuitKit
         product: OpenCircuitKit
-      # Embed the Live Activity / Dynamic Island widget extension into the app's PlugIns.
-      - target: WorkoutWidget
-        embed: true
+      # Phase-0 (free-team build): WorkoutWidget extension DROPPED (target removed below) — it
+      # adds a second App ID + signing surface a free personal team doesn't need, and the workout
+      # Live Activity is irrelevant to HRV validation. WorkoutLiveActivityController still compiles
+      # (its ActivityAttributes live in Shared/, built into the app); ActivityKit calls just no-op.
     info:
       path: OpenCircuit/Info.plist
       properties:
@@ -83,15 +87,14 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - com.standardsoftwaresolutions.opencircuit.bgrefresh
           - com.standardsoftwaresolutions.opencircuit.bgprocessing
-    # HealthKit entitlement enabled (2026-06-15) — signed under the paid Standard Software Solutions team
-    # (DEVELOPMENT_TEAM below). The App ID com.standardsoftwaresolutions.opencircuit carries the HealthKit
-    # capability in that account; automatic signing registers it on first build.
-    entitlements:
-      path: OpenCircuit/OpenCircuit.entitlements
-      properties: { com.apple.developer.healthkit: true }
+    # Phase-0 (free-team build): HealthKit entitlement REMOVED. A free personal team cannot
+    # provision HealthKit, so automatic signing would FAIL with the entitlement present; and
+    # Phase 0/1 validate HRV via the in-app Vitals/Trends + Export + (Phase 1) BLE->POST, none of
+    # which need HealthKit. The app already degrades to a local dashboard when HealthKit is
+    # unavailable. Restore the entitlements block (and a paid team) at the Phase-3 relay gate.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.standardsoftwaresolutions.opencircuit
+        PRODUCT_BUNDLE_IDENTIFIER: com.punjabiwifi.opencircuit
         # MARKETING_VERSION / CURRENT_PROJECT_VERSION are defined at PROJECT level (top of this file)
         # so the app and the WorkoutWidget extension always share one build number. The app's
         # Info.plist references them via $(MARKETING_VERSION)/$(CURRENT_PROJECT_VERSION).
@@ -101,42 +104,14 @@ targets:
         # App icon lives in OpenCircuit/Assets.xcassets/AppIcon.appiconset (single 1024px icon,
         # iOS 17 single-size format). Set explicitly so CLI/device builds assign it after xcodegen.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # On-device signing. Set here so CLI device builds work after `xcodegen generate`
-        # (which would otherwise drop the team and fail signing). Team 765RD9BJ8C =
-        # S&S Holdings International LLC (DBA Standard Software Solutions); paid, HealthKit-capable.
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: 765RD9BJ8C
+        # FREE personal team (lovepreetsingh.fms@gmail.com). NOT the maintainer's paid team.
+        # Baked in so `xcodegen generate` + CLI/device builds (Phase-1 redeploy.sh) keep signing.
+        DEVELOPMENT_TEAM: J7UZH3YKLR
 
-  # WidgetKit app-extension that renders the workout Live Activity (Lock Screen + Dynamic Island).
-  # It has NO OpenCircuitKit dependency on purpose: the only shared code is Shared/ (the ActivityKit
-  # attributes), everything else is system frameworks (WidgetKit/SwiftUI/ActivityKit). The app
-  # embeds it via the `WorkoutWidget` dependency above and drives it through ActivityKit.
-  WorkoutWidget:
-    type: app-extension
-    platform: iOS
-    sources:
-      - path: WorkoutWidget
-      - path: Shared
-    info:
-      path: WorkoutWidget/Info.plist
-      properties:
-        CFBundleDisplayName: OpenCircuit Workout
-        # MUST match the app's version/build (project-level settings) — App Store validation rejects
-        # an extension whose CFBundleVersion differs from the containing app's.
-        CFBundleShortVersionString: "$(MARKETING_VERSION)"
-        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.standardsoftwaresolutions.opencircuit.WorkoutWidget
-        SWIFT_VERSION: "5.9"
-        TARGETED_DEVICE_FAMILY: "1"
-        GENERATE_INFOPLIST_FILE: NO
-        # Same paid team as the app so automatic signing registers the extension's App ID and the
-        # embedded extension is signed consistently for device builds / TestFlight.
-        CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: 765RD9BJ8C
+  # WorkoutWidget app-extension REMOVED for the Phase-0 free-team build (see the app's dependencies
+  # note above). Restore this target + the app's embed dependency + the scheme entry at the
+  # Phase-3 gate if you want the workout Live Activity back on a paid team.
 
   OpenCircuitTests:
     type: bundle.unit-test
@@ -147,7 +122,7 @@ targets:
       - target: OpenCircuit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.standardsoftwaresolutions.opencircuit.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.punjabiwifi.opencircuit.tests
         SWIFT_VERSION: "5.9"
         GENERATE_INFOPLIST_FILE: YES
 
@@ -158,7 +133,6 @@ schemes:
     build:
       targets:
         OpenCircuit: all
-        WorkoutWidget: all
         OpenCircuitTests: [test]
     run:
       config: Debug
