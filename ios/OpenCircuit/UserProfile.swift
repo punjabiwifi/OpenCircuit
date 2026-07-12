@@ -101,11 +101,13 @@ struct UserProfileSettingsView: View {
     @AppStorage(CalibrationDefaults.apiTokenKey) private var calibrationAPIToken = ""
     @AppStorage(CalibrationDefaults.autoWriteBPToHealthKey) private var autoWriteBPToHealth = false
 
-    // Dashboard sync (life-coach-dashboard HRV export). Ships OFF; sends ONLY HRV after each sync.
+    // Dashboard sync (life-coach-dashboard ring-metric export). Ships OFF. When on, sends HR / SpO₂
+    // / HRV after each sync; sleep is a SEPARATE experimental toggle (default OFF) validated first.
     @AppStorage(DashboardDefaults.enabledKey) private var dashboardEnabled = false
     @AppStorage(DashboardDefaults.baseURLKey) private var dashboardBaseURL = DashboardDefaults.defaultBaseURL
     @AppStorage(DashboardDefaults.apiKeyKey) private var dashboardAPIKey = ""
-    /// Model context for the manual "Sync HRV now" button (builds a `LocalStore` on demand,
+    @AppStorage(DashboardDefaults.sendSleepKey) private var dashboardSendSleep = false
+    /// Model context for the manual "Sync now" button (builds a `LocalStore` on demand,
     /// mirroring the other views that construct `LocalStore(modelContext)`).
     @Environment(\.modelContext) private var modelContext
     @State private var dashboardSyncStatus = ""
@@ -338,7 +340,7 @@ struct UserProfileSettingsView: View {
             }
 
             Section("Dashboard sync") {
-                Toggle("Send HRV to my dashboard", isOn: $dashboardEnabled)
+                Toggle("Send ring metrics to my dashboard", isOn: $dashboardEnabled)
                 if dashboardEnabled {
                     TextField("Base URL", text: $dashboardBaseURL)
                         .textInputAutocapitalization(.never)
@@ -347,15 +349,16 @@ struct UserProfileSettingsView: View {
                     SecureField("API key", text: $dashboardAPIKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    Toggle("Also send sleep (experimental)", isOn: $dashboardSendSleep)
                     Button {
                         Task {
                             dashboardSyncing = true
                             dashboardSyncStatus = "Sending…"
-                            dashboardSyncStatus = await DashboardExporter().exportHRV(store: LocalStore(modelContext))
+                            dashboardSyncStatus = await DashboardExporter().exportMetrics(store: LocalStore(modelContext))
                             dashboardSyncing = false
                         }
                     } label: {
-                        Label("Sync HRV now", systemImage: "arrow.up.heart")
+                        Label("Sync now", systemImage: "arrow.up.heart")
                     }
                     .disabled(dashboardSyncing)
                     if !dashboardSyncStatus.isEmpty {
@@ -364,7 +367,7 @@ struct UserProfileSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Text("After each ring sync, OpenCircuit sends ONLY your HRV to your self-hosted life-coach dashboard (POST /api/health/import/push, X-API-Key auth). No other metrics leave the device through this path.")
+                Text("After each ring sync, OpenCircuit sends your heart rate, blood oxygen and HRV to your self-hosted life-coach dashboard (POST /api/health/import/push, X-API-Key auth). Sleep is sent only when the experimental toggle is on. Nothing else leaves the device through this path, and nothing here changes Apple Health.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

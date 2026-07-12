@@ -59,14 +59,15 @@ struct RingBackgroundSyncService {
             // background path too, not just the manual button (#44).
             if mirrored { ObservabilityStore().recordHealthWrite() }
         }
-        // Post-flush hook: mirror ONLY the new HRV into the self-hosted life-coach dashboard
-        // (opt-in, ships OFF). Reads from the same local store the drain just filled — independent
-        // of the Health write above, so new HRV still exports on builds without HealthKit. No-op
-        // fast when disabled/unconfigured; failures are non-fatal (they backfill next sync via the
-        // watermark) and never affect the BGTask success flag. Recorded as a metric breadcrumb.
+        // Post-flush hook: mirror the new ring metrics (HR, SpO₂, HRV; sleep behind its own toggle)
+        // into the self-hosted life-coach dashboard (opt-in, ships OFF). Reads from the same local
+        // store the drain just filled — independent of the Health write above, so metrics still
+        // export on builds without HealthKit. POST-only (never touches Apple Health). No-op fast
+        // when disabled/unconfigured; failures are non-fatal (they backfill next sync via the
+        // per-kind watermarks) and never affect the BGTask success flag. Recorded as a breadcrumb.
         let exporter = DashboardExporter()
         if exporter.isEnabled {
-            let status = await exporter.exportHRV(store: store)
+            let status = await exporter.exportMetrics(store: store)
             ObservabilityStore().recordMetricEvent(source: "DashboardExporter", detail: status)
         }
         // Success = we captured fresh data OR mirrored previously-pending data to Health, so a
