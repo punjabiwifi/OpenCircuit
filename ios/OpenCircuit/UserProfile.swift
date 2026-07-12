@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import UIKit
 import UserNotifications
 import OpenCircuitKit
@@ -99,6 +100,16 @@ struct UserProfileSettingsView: View {
     @AppStorage(CalibrationDefaults.baseURLKey) private var calibrationBaseURL = CalibrationDefaults.defaultBaseURL
     @AppStorage(CalibrationDefaults.apiTokenKey) private var calibrationAPIToken = ""
     @AppStorage(CalibrationDefaults.autoWriteBPToHealthKey) private var autoWriteBPToHealth = false
+
+    // Dashboard sync (life-coach-dashboard HRV export). Ships OFF; sends ONLY HRV after each sync.
+    @AppStorage(DashboardDefaults.enabledKey) private var dashboardEnabled = false
+    @AppStorage(DashboardDefaults.baseURLKey) private var dashboardBaseURL = DashboardDefaults.defaultBaseURL
+    @AppStorage(DashboardDefaults.apiKeyKey) private var dashboardAPIKey = ""
+    /// Model context for the manual "Sync HRV now" button (builds a `LocalStore` on demand,
+    /// mirroring the other views that construct `LocalStore(modelContext)`).
+    @Environment(\.modelContext) private var modelContext
+    @State private var dashboardSyncStatus = ""
+    @State private var dashboardSyncing = false
 
     // Indoor-workout background keep-alive — shared key with WorkoutSessionManager. Off by default.
     // When on, an indoor workout runs a coarse location session purely to keep the app alive while
@@ -322,6 +333,38 @@ struct UserProfileSettingsView: View {
                     .autocorrectionDisabled()
                 Toggle("Write BP estimates to Apple Health", isOn: $autoWriteBPToHealth)
                 Text("Used by the cuff + PPG calibration flow. OpenCircuit uploads raw PPG to `/ppg/import`, optional ECG to `/ecg/raw-import`, and calibration metadata to `/calibration/session`.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Dashboard sync") {
+                Toggle("Send HRV to my dashboard", isOn: $dashboardEnabled)
+                if dashboardEnabled {
+                    TextField("Base URL", text: $dashboardBaseURL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                    SecureField("API key", text: $dashboardAPIKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button {
+                        Task {
+                            dashboardSyncing = true
+                            dashboardSyncStatus = "Sending…"
+                            dashboardSyncStatus = await DashboardExporter().exportHRV(store: LocalStore(modelContext))
+                            dashboardSyncing = false
+                        }
+                    } label: {
+                        Label("Sync HRV now", systemImage: "arrow.up.heart")
+                    }
+                    .disabled(dashboardSyncing)
+                    if !dashboardSyncStatus.isEmpty {
+                        Text(dashboardSyncStatus)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text("After each ring sync, OpenCircuit sends ONLY your HRV to your self-hosted life-coach dashboard (POST /api/health/import/push, X-API-Key auth). No other metrics leave the device through this path.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
